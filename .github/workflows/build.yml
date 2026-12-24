@@ -80,8 +80,8 @@ jobs:
           gh pr merge "feat/upstream-$TAG" --merge --delete-branch
       - name: Release
         run: |
-          name=$(basename dist/*.vsix .vsix)
-          release=${name#git-tree-compare-}
+          # The name the extension compares against, so the tag cannot drift from it.
+          release=$(unzip -p dist/*.vsix extension/build-info.json | jq -r .release)
           gh release view "$release" >/dev/null 2>&1 && exit 0
           gh release create "$release" dist/* --title "$release" --target main \
             --notes "Upstream $TAG plus the patches at ${release##*-}."
