@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: rmadc <rmadc@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 11:52:33 +0100
+Subject: [PATCH] Sort repositories by name
+
+---
+ src/ra/sortByName.ts | 5 +++++
+ src/treeProvider.ts  | 3 ++-
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+ create mode 100644 src/ra/sortByName.ts
+
+diff --git a/src/ra/sortByName.ts b/src/ra/sortByName.ts
+new file mode 100644
+index 0000000..8995dc4
+--- /dev/null
++++ b/src/ra/sortByName.ts
+@@ -0,0 +1,5 @@
++import * as path from 'path';
++
++export function sortByName(roots: string[]): string[] {
++    return [...roots].sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
++}
+diff --git a/src/treeProvider.ts b/src/treeProvider.ts
+index 39d97cf..192a2c1 100644
+--- a/src/treeProvider.ts
++++ b/src/treeProvider.ts
+@@ -9,6 +9,7 @@ import { TreeDataProvider, TreeItem, TreeItemCollapsibleState,
+          TabInputTextDiff, Range, TextEditorRevealType,
+          FileDecorationProvider, FileDecoration, ProviderResult, ThemeColor } from 'vscode'
+ import { NAMESPACE } from './constants'
++import { sortByName } from './ra/sortByName';
+ import { Repository, Git } from './git/git'
+ import { Ref, RefType } from './git/api/git'
+ import { anyEvent, filterEvent, eventToPromise } from './git/util'
+@@ -1820,7 +1821,7 @@ export class GitTreeCompareProvider implements TreeDataProvider<Element>, Dispos
+         if (!element) {
+             this.updateViewState();
+             if (this.showRepositoryNodes()) {
+-                const roots = this.getRepositoryRoots(true);
++                const roots = sortByName(this.getRepositoryRoots(true));
+                 // Repositories are labelled by folder name, which is not unique
+                 // across checkouts, so disambiguate collisions with the parent.
+                 const nameCounts = new Map<string, number>();
+-- 
+2.56.0.windows.4
+

@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: rmadc <rmadc@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 11:52:33 +0100
+Subject: [PATCH] Bold repository names
+
+---
+ src/ra/boldName.ts  | 6 ++++++
+ src/treeProvider.ts | 3 ++-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+ create mode 100644 src/ra/boldName.ts
+
+diff --git a/src/ra/boldName.ts b/src/ra/boldName.ts
+new file mode 100644
+index 0000000..3fd837a
+--- /dev/null
++++ b/src/ra/boldName.ts
+@@ -0,0 +1,6 @@
++import { TreeItemLabel } from 'vscode';
++
++// A highlight over the whole label is the only bold a VS Code tree row offers.
++export function boldName(label: string): TreeItemLabel {
++    return { label, highlights: [[0, label.length]] };
++}
+diff --git a/src/treeProvider.ts b/src/treeProvider.ts
+index 633f641..39d97cf 100644
+--- a/src/treeProvider.ts
++++ b/src/treeProvider.ts
+@@ -22,6 +22,7 @@ import { CommitFilterSpec, ComparisonInfo, ComparisonHost, commitFilterSpecEqual
+ import { tryDeepenForMergeBase } from './deepenHelper'
+ import { throttle } from './git/decorators'
+ import { normalizePath } from './fsUtils';
++import { boldName } from './ra/boldName';
+ import { API as GitAPI, Repository as GitAPIRepository } from './typings/git';
+ import { Octokit } from '@octokit/rest';
+ 
+@@ -3162,7 +3163,7 @@ function toTreeItem(element: Element, openChangesOnSelect: boolean, iconsMinimal
+         // Repository sections stay expanded. The collapsed setting applies to
+         // folders inside each repository, not to the repository itself.
+         const state = element.hasChildren ? TreeItemCollapsibleState.Expanded : TreeItemCollapsibleState.None;
+-        const item = new TreeItem(element.label, state);
++        const item = new TreeItem(boldName(element.label), state);
+         item.description = element.description;
+         item.tooltip = element.repositoryRoot;
+         item.contextValue = 'repo';
+-- 
+2.56.0.windows.4
+
