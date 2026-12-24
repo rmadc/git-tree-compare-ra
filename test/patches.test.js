@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
 const Module = require('module');
 
 // Just enough of the `vscode` module: anything not listed is an inert stand-in.
@@ -15,10 +18,18 @@ const vscode = {
   TreeItem: class { constructor(label, state) { this.label = label; this.collapsibleState = state; } },
   ThemeIcon: class { static Folder = {}; constructor(id) { this.id = id; } },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
-  commands: { registerCommand: (id, run) => { vscode.registered[id] = run; } },
-  window: { createTerminal: (options) => { vscode.terminals.push(options); return { show() {} }; } },
+  commands: {
+    registerCommand: (id, run) => { vscode.registered[id] = run; },
+    executeCommand: async (id, arg) => { vscode.executed.push([id, arg]); },
+  },
+  window: {
+    showInformationMessage: async (text) => { vscode.messages.push(text); },
+    showErrorMessage: async (text) => { vscode.messages.push(text); },
+  },
+  Uri: { file: (fsPath) => ({ fsPath }) },
   registered: {},
-  terminals: [],
+  messages: [],
+  executed: [],
 };
 const load = Module._load;
 Module._load = function (request, ...rest) {
@@ -78,10 +89,34 @@ test('every repository starts loading when the list is built', async () => {
   assert.deepStrictEqual(asked, ['/x/lab', '/x/lab-a'].map((root) => path.normalize(root)));
 });
 
-test('the update command runs the updater shipped with the extension', () => {
+test('updating installs a newer release only when its checksum matches', async (t) => {
   const { registerUpdateCommand } = require(path.resolve(process.env.UPSTREAM, 'out/ra/checkForUpdates'));
-  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join('ext', file) });
-  vscode.registered['gitTreeCompare.checkForUpdates']();
-  assert.strictEqual(vscode.terminals[0].shellPath, 'pwsh.exe'); // bare `pwsh` fails to launch
-  assert.strictEqual(vscode.terminals[0].shellArgs.at(-1), path.join('ext', 'update.ps1'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ra-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'build-info.json'), JSON.stringify({ release: 'old' }));
+  const vsix = Buffer.from('package');
+  let tag = 'old';
+  let sum = crypto.createHash('sha256').update(vsix).digest('hex');
+  t.mock.method(global, 'fetch', async (url) => ({
+    ok: true,
+    json: async () => (url.includes('/actions/') ? { workflow_runs: [] } : {
+      tag_name: tag,
+      assets: [{ name: 'SHA256SUMS', browser_download_url: 'sums' }, { name: 'x.vsix', browser_download_url: 'vsix' }],
+    }),
+    text: async () => `${sum}  ./x.vsix\n`,
+    arrayBuffer: async () => vsix,
+  }));
+  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join(dir, file) });
+  const run = async () => {
+    vscode.executed.length = 0;
+    await vscode.registered['gitTreeCompare.checkForUpdates']();
+    return vscode.executed.map(([id]) => id);
+  };
+
+  assert.deepStrictEqual(await run(), [], 'same release');
+  tag = 'new';
+  assert.deepStrictEqual(await run(), ['workbench.extensions.installExtension']);
+  sum = '0'.repeat(64);
+  assert.deepStrictEqual(await run(), [], 'bad checksum');
+  assert.match(vscode.messages.at(-1), /Checksum mismatch/);
 });

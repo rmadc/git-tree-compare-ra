@@ -5,8 +5,8 @@ Subject: [PATCH] Add a Check for updates command
 
 ---
  src/extension.ts          |  2 ++
- src/ra/checkForUpdates.ts | 18 ++++++++++++++++++
- 2 files changed, 20 insertions(+)
+ src/ra/checkForUpdates.ts | 67 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 69 insertions(+)
  create mode 100644 src/ra/checkForUpdates.ts
 
 diff --git a/src/extension.ts b/src/extension.ts
@@ -31,27 +31,76 @@ index 6f70f92..d043adb 100644
      const gitApi = gitExt.getAPI(1);
 diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
 new file mode 100644
-index 0000000..5e0e003
+index 0000000..aab5405
 --- /dev/null
 +++ b/src/ra/checkForUpdates.ts
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,67 @@
++import * as crypto from 'crypto';
++import * as fs from 'fs';
 +import * as os from 'os';
-+import { commands, ExtensionContext, window } from 'vscode';
++import * as path from 'path';
++import { commands, ExtensionContext, Uri, window } from 'vscode';
 +import { NAMESPACE } from '../constants';
 +
-+// Runs the updater that ships inside this extension, in a terminal so the
-+// verdict stays on screen.
++// The extension host's Node has fetch; upstream's Node typings predate it.
++declare const fetch: any;
++
++const REPO = 'rmadc/vscode-git-tree-compare-patches';
++const API = `https://api.github.com/repos/${REPO}`;
++
++async function get(url: string) {
++    const response = await fetch(url, { headers: { 'User-Agent': 'git-tree-compare-patched' } });
++    if (!response.ok) {
++        throw new Error(`GitHub answered ${response.status} for ${url}`);
++    }
++    return response;
++}
++
++// A failed pipeline means newer work exists but was not released.
++async function pipelineWarning(): Promise<string> {
++    try {
++        const { workflow_runs } = await (await get(`${API}/actions/workflows/build.yml/runs?status=completed&per_page=1`)).json();
++        return workflow_runs[0]?.conclusion === 'failure' ? ` The last pipeline run failed: ${workflow_runs[0].html_url}` : '';
++    } catch {
++        return '';
++    }
++}
++
++async function update(context: ExtensionContext) {
++    const installed = JSON.parse(fs.readFileSync(context.asAbsolutePath('build-info.json'), 'utf8')).release;
++    const latest = await (await get(`${API}/releases/latest`)).json();
++    const warning = await pipelineWarning();
++    if (latest.tag_name === installed) {
++        window.showInformationMessage(`Git Tree Compare is up to date (${installed}).${warning}`);
++        return;
++    }
++
++    const asset = (match: (name: string) => boolean) => {
++        const found = latest.assets.find((a: any) => match(a.name));
++        if (!found) {
++            throw new Error(`Release ${latest.tag_name} is incomplete`);
++        }
++        return found.browser_download_url;
++    };
++    const sums: string = await (await get(asset(name => name === 'SHA256SUMS'))).text();
++    const vsix = Buffer.from(await (await get(asset(name => name.endsWith('.vsix')))).arrayBuffer());
++    if (crypto.createHash('sha256').update(vsix).digest('hex') !== sums.trim().split(/\s+/)[0]) {
++        throw new Error(`Checksum mismatch in release ${latest.tag_name}; nothing was installed`);
++    }
++    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'git-tree-compare-')), 'update.vsix');
++    fs.writeFileSync(file, vsix);
++    await commands.executeCommand('workbench.extensions.installExtension', Uri.file(file));
++
++    const choice = await window.showInformationMessage(
++        `Git Tree Compare updated to ${latest.tag_name}.${warning}`, 'Reload Window');
++    if (choice === 'Reload Window') {
++        await commands.executeCommand('workbench.action.reloadWindow');
++    }
++}
++
 +export function registerUpdateCommand(context: ExtensionContext) {
-+    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', () => {
-+        window.createTerminal({
-+            name: 'Update Git Tree Compare',
-+            // The extension is needed: VS Code finds no bare `pwsh` when PowerShell is a Store alias.
-+            shellPath: 'pwsh.exe',
-+            shellArgs: ['-NoProfile', '-NoExit', '-File', context.asAbsolutePath('update.ps1')],
-+            // Outside the extension folder, which the update replaces.
-+            cwd: os.homedir(),
-+        }).show();
-+    }));
++    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', () =>
++        update(context).catch((e: Error) => { window.showErrorMessage(`Update failed: ${e.message}`); })));
 +}
 -- 
 2.56.0.windows.4
