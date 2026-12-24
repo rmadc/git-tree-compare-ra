@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: rmadc <rmadc@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:04:49 +0100
+Subject: [PATCH] Add a Check for updates command
+
+---
+ src/extension.ts          |  2 ++
+ src/ra/checkForUpdates.ts | 17 +++++++++++++++++
+ 2 files changed, 19 insertions(+)
+ create mode 100644 src/ra/checkForUpdates.ts
+
+diff --git a/src/extension.ts b/src/extension.ts
+index 6f70f92..d043adb 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -4,6 +4,7 @@ import { NAMESPACE } from './constants'
+ import { GitTreeCompareProvider } from './treeProvider';
+ import { CommitsTreeProvider } from './commitsProvider';
+ import { createGit } from './gitHelper';
++import { registerUpdateCommand } from './ra/checkForUpdates';
+ import { toDisposable } from './git/util';
+ import { GitExtension } from './typings/git';
+ 
+@@ -13,6 +14,7 @@ export function activate(context: ExtensionContext) {
+ 
+     const outputChannel = window.createOutputChannel('Git Tree Compare');
+     disposables.push(outputChannel);
++    registerUpdateCommand(context);
+ 
+     const gitExt = extensions.getExtension<GitExtension>('vscode.git')!.exports;
+     const gitApi = gitExt.getAPI(1);
+diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
+new file mode 100644
+index 0000000..b30f06a
+--- /dev/null
++++ b/src/ra/checkForUpdates.ts
+@@ -0,0 +1,17 @@
++import * as os from 'os';
++import { commands, ExtensionContext, window } from 'vscode';
++import { NAMESPACE } from '../constants';
++
++// Runs the updater that ships inside this extension, in a terminal so the
++// verdict stays on screen.
++export function registerUpdateCommand(context: ExtensionContext) {
++    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', () => {
++        window.createTerminal({
++            name: 'Update Git Tree Compare',
++            shellPath: 'pwsh',
++            shellArgs: ['-NoProfile', '-NoExit', '-File', context.asAbsolutePath('update.ps1')],
++            // Outside the extension folder, which the update replaces.
++            cwd: os.homedir(),
++        }).show();
++    }));
++}
+-- 
+2.56.0.windows.4
+

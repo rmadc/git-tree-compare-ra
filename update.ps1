@@ -44,7 +44,7 @@ if ($run.conclusion -eq 'failure') {
 if ($installed -eq $wanted) { Write-Host 'Up to date.' -ForegroundColor Green; return }
 if ($CheckOnly) { Write-Host 'An update is available.' -ForegroundColor Yellow; return }
 
-$folder = Join-Path $PSScriptRoot "release\$wanted"
+$folder = Join-Path ([IO.Path]::GetTempPath()) "git-tree-compare\$wanted"
 gh release download $wanted --repo $repo --dir $folder --clobber
 $sum, $file = (Get-Content (Join-Path $folder 'SHA256SUMS')) -split '\s+\*?(?:\./)?', 2
 $vsix = Join-Path $folder $file

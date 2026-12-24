@@ -20,12 +20,19 @@ npm install --ignore-scripts --no-audit --no-fund
 npx tsc -p ./ >/dev/null || true
 UPSTREAM=. node --test "$root/test/patches.test.js"
 
+# The updater travels inside the extension, so nothing installed needs this repo.
+cp "$root/update.ps1" update.ps1
+
 # Own publisher, so the Marketplace never overwrites this build.
 RELEASE="$release" TAG="$tag" COMMIT="$commit" ROOT="$root" node -e '
   const fs = require("fs"), crypto = require("crypto"), path = require("path");
   const pkg = JSON.parse(fs.readFileSync("package.json"));
   pkg.publisher = "rmadc";
   pkg.displayName += " (patched)";
+  // The button is declared here, so no patch has to touch package.json.
+  const command = "gitTreeCompare.checkForUpdates";
+  pkg.contributes.commands.push({ command, title: "Check for Updates", category: "Git Tree Compare", icon: "$(cloud-download)" });
+  pkg.contributes.menus["view/title"].push({ command, when: "view == gitTreeCompare", group: "navigation@99" });
   fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
   const dir = path.join(process.env.ROOT, "patches");
   const patches = Object.fromEntries(fs.readdirSync(dir).sort().map((name) =>

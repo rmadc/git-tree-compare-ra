@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [patches/**, test/**, upstream.txt, build.sh, .github/workflows/**]
+    paths: [patches/**, test/**, upstream.txt, build.sh, update.ps1, .github/workflows/**]
 
 concurrency: build
 

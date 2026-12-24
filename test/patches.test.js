@@ -15,6 +15,10 @@ const vscode = {
   TreeItem: class { constructor(label, state) { this.label = label; this.collapsibleState = state; } },
   ThemeIcon: class { static Folder = {}; constructor(id) { this.id = id; } },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  commands: { registerCommand: (id, run) => { vscode.registered[id] = run; } },
+  window: { createTerminal: (options) => { vscode.terminals.push(options); return { show() {} }; } },
+  registered: {},
+  terminals: [],
 };
 const load = Module._load;
 Module._load = function (request, ...rest) {
@@ -72,4 +76,11 @@ test('every repository starts loading when the list is built', async () => {
   p.loadComparison = (root) => { asked.push(root); return new Promise(() => {}); };
   await p.getChildren();
   assert.deepStrictEqual(asked, ['/x/lab', '/x/lab-a'].map((root) => path.normalize(root)));
+});
+
+test('the update command runs the updater shipped with the extension', () => {
+  const { registerUpdateCommand } = require(path.resolve(process.env.UPSTREAM, 'out/ra/checkForUpdates'));
+  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join('ext', file) });
+  vscode.registered['gitTreeCompare.checkForUpdates']();
+  assert.strictEqual(vscode.terminals[0].shellArgs.at(-1), path.join('ext', 'update.ps1'));
 });
