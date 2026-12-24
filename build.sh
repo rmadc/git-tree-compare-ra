@@ -6,6 +6,7 @@ root=$(cd "$(dirname "$0")" && pwd)
 tag=${1:-$(cat "$root/upstream.txt")}
 commit=$(git -C "$root" rev-parse HEAD)
 release="$tag-${commit:0:7}"
+build=$(git -C "$root" rev-list --count HEAD)
 work=$(mktemp -d)
 trap 'cd "$root"; rm -rf "$work"' EXIT
 
@@ -20,14 +21,14 @@ npm install --ignore-scripts --no-audit --no-fund
 npx tsc -p ./ >/dev/null || true
 UPSTREAM=. node --test "$root/test/patches.test.js"
 
-# The updater travels inside the extension, so nothing installed needs this repo.
-cp "$root/update.ps1" update.ps1
-
 # Own publisher, so the Marketplace never overwrites this build.
-RELEASE="$release" TAG="$tag" COMMIT="$commit" ROOT="$root" node -e '
+RELEASE="$release" BUILD="$build" TAG="$tag" COMMIT="$commit" ROOT="$root" node -e '
   const fs = require("fs"), crypto = require("crypto"), path = require("path");
   const pkg = JSON.parse(fs.readFileSync("package.json"));
   pkg.publisher = "rmadc";
+  // 1.21.0, build 12 -> 1.21.12; a newer upstream patch release still sorts higher.
+  const [major, minor, patch] = pkg.version.split(".").map(Number);
+  pkg.version = [major, minor, patch * 1000 + Number(process.env.BUILD)].join(".");
   pkg.displayName += " (patched)";
   // The button is declared here, so no patch has to touch package.json.
   const command = "gitTreeCompare.checkForUpdates";

@@ -9,7 +9,7 @@ A patch stack on [letmaik/vscode-git-tree-compare](https://github.com/letmaik/vs
 | 0002 | Repositories are sorted by folder name |
 | 0003 | No base ref row (so no context menu on it), and a single repository is still named |
 | 0004 | All repositories start loading at once |
-| 0005 | A **Check for updates** button that runs the bundled `update.ps1` |
+| 0005 | A **Check for Updates** button that installs the latest release from inside VS Code |
 
 ## How updates happen
 
@@ -18,16 +18,15 @@ one it applies the patches, tests them, packages, merges the new pin in
 `upstream.txt` through a pull request and publishes a release. If anything fails,
 nothing is merged or released, and the run fails again each day until fixed.
 
-## Updating this PC
+## Installing and updating
 
-```powershell
-./update.ps1                  # install the newest release
-./update.ps1 -CheckOnly
-./update.ps1 -Rollback
-./update.ps1 -CreateShortcut  # desktop shortcut
-```
+First time: download the `.vsix` from the latest release and run
+**Extensions: Install from VSIX...**, after uninstalling the Marketplace copy
+(both register the same view).
 
-Needs `gh` (signed in), `git` and `code`.
+After that, **Check for Updates** (view title bar, the extension's gear menu or
+the Command Palette) downloads the latest release, verifies its checksum,
+installs it and offers to reload. To go back, install an older release's `.vsix`.
 
 ## Changing a patch
 
