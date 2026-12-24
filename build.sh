@@ -26,15 +26,16 @@ RELEASE="$release" BUILD="$build" TAG="$tag" COMMIT="$commit" ROOT="$root" node 
   const fs = require("fs"), crypto = require("crypto"), path = require("path");
   const pkg = JSON.parse(fs.readFileSync("package.json"));
   pkg.publisher = "rmadc";
+  pkg.name = "git-tree-compare-ra";
   // 1.21.0, build 12 -> 1.21.12; a newer upstream patch release still sorts higher.
   const [major, minor, patch] = pkg.version.split(".").map(Number);
   pkg.version = [major, minor, patch * 1000 + Number(process.env.BUILD)].join(".");
-  pkg.displayName += " (patched)";
+  pkg.displayName = "git-tree-compare-ra";
   // The button is declared here, so no patch has to touch package.json.
   const command = "gitTreeCompare.checkForUpdates";
   pkg.contributes.commands.push({ command, title: "Check for Updates", category: "Git Tree Compare", icon: "$(cloud-download)" });
   // Also in the gear menu on the extension page.
-  (pkg.contributes.menus["extension/context"] ??= []).push({ command, when: "extension == rmadc.git-tree-compare", group: "2_configure" });
+  (pkg.contributes.menus["extension/context"] ??= []).push({ command, when: "extension == rmadc.git-tree-compare-ra", group: "2_configure" });
   pkg.contributes.menus["view/title"].push({ command, when: "view == gitTreeCompare", group: "navigation@99" });
   fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
   const dir = path.join(process.env.ROOT, "patches");
@@ -45,8 +46,8 @@ RELEASE="$release" BUILD="$build" TAG="$tag" COMMIT="$commit" ROOT="$root" node 
 '
 mkdir -p "$root/dist"
 rm -f "$root"/dist/*
-npx vsce package --allow-missing-repository --out "git-tree-compare-$release.vsix"
-cp "git-tree-compare-$release.vsix" "$root/dist/"
+npx vsce package --allow-missing-repository --out "git-tree-compare-ra-$release.vsix"
+cp "git-tree-compare-ra-$release.vsix" "$root/dist/"
 cd "$root/dist"
 sha256sum ./*.vsix > SHA256SUMS
 echo "built $release"
