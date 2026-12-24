@@ -5,8 +5,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 tag=${1:-$(cat "$root/upstream.txt")}
 commit=$(git -C "$root" rev-parse HEAD)
-release="$tag-${commit:0:7}"
 build=$(git -C "$root" rev-list --count HEAD)
+release="$tag-$build-${commit:0:7}"  # <upstream>-<commit count>-<commit>
 work=$(mktemp -d)
 trap 'cd "$root"; rm -rf "$work"' EXIT
 
