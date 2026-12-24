@@ -82,5 +82,6 @@ test('the update command runs the updater shipped with the extension', () => {
   const { registerUpdateCommand } = require(path.resolve(process.env.UPSTREAM, 'out/ra/checkForUpdates'));
   registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join('ext', file) });
   vscode.registered['gitTreeCompare.checkForUpdates']();
+  assert.strictEqual(vscode.terminals[0].shellPath, 'pwsh.exe'); // bare `pwsh` fails to launch
   assert.strictEqual(vscode.terminals[0].shellArgs.at(-1), path.join('ext', 'update.ps1'));
 });

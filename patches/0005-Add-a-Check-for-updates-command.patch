@@ -5,8 +5,8 @@ Subject: [PATCH] Add a Check for updates command
 
 ---
  src/extension.ts          |  2 ++
- src/ra/checkForUpdates.ts | 17 +++++++++++++++++
- 2 files changed, 19 insertions(+)
+ src/ra/checkForUpdates.ts | 18 ++++++++++++++++++
+ 2 files changed, 20 insertions(+)
  create mode 100644 src/ra/checkForUpdates.ts
 
 diff --git a/src/extension.ts b/src/extension.ts
@@ -31,10 +31,10 @@ index 6f70f92..d043adb 100644
      const gitApi = gitExt.getAPI(1);
 diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
 new file mode 100644
-index 0000000..b30f06a
+index 0000000..5e0e003
 --- /dev/null
 +++ b/src/ra/checkForUpdates.ts
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,18 @@
 +import * as os from 'os';
 +import { commands, ExtensionContext, window } from 'vscode';
 +import { NAMESPACE } from '../constants';
@@ -45,7 +45,8 @@ index 0000000..b30f06a
 +    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', () => {
 +        window.createTerminal({
 +            name: 'Update Git Tree Compare',
-+            shellPath: 'pwsh',
++            // The extension is needed: VS Code finds no bare `pwsh` when PowerShell is a Store alias.
++            shellPath: 'pwsh.exe',
 +            shellArgs: ['-NoProfile', '-NoExit', '-File', context.asAbsolutePath('update.ps1')],
 +            // Outside the extension folder, which the update replaces.
 +            cwd: os.homedir(),
