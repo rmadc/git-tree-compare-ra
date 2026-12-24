@@ -23,6 +23,7 @@ const vscode = {
     executeCommand: async (id, arg) => { vscode.executed.push([id, arg]); },
   },
   window: {
+    createOutputChannel: (name) => ({ appendLine: (line) => vscode.lines.push([name, line]), show: () => vscode.shown.push(name) }),
     withProgress: async (options, task) => task(),
     showInformationMessage: async (text) => { vscode.messages.push(text); },
     showErrorMessage: async (text) => { vscode.messages.push(text); },
@@ -30,6 +31,8 @@ const vscode = {
   Uri: { file: (fsPath) => ({ fsPath }) },
   registered: {},
   messages: [],
+  lines: [],
+  shown: [],
   executed: [],
 };
 const load = Module._load;
@@ -109,8 +112,7 @@ test('updating installs a newer release only when its checksum matches', async (
     text: async () => `${sum}  ./x.vsix\n`,
     arrayBuffer: async () => vsix,
   }));
-  const lines = [];
-  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join(dir, file) }, { appendLine: (line) => lines.push(line) });
+  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join(dir, file) });
   const run = async () => {
     vscode.executed.length = 0;
     await vscode.registered['gitTreeCompare.checkForUpdates']();
@@ -130,5 +132,8 @@ test('updating installs a newer release only when its checksum matches', async (
   sum = '0'.repeat(64);
   assert.deepStrictEqual(await run(), [], 'bad checksum');
   assert.match(vscode.messages.at(-1), /Checksum mismatch/);
-  assert.match(lines.at(-1), /failed: Checksum mismatch/);
+  const [channel, line] = vscode.lines.at(-1);
+  assert.strictEqual(channel, 'git-tree-compare-ra');
+  assert.match(line, /failed: Checksum mismatch/);
+  assert.strictEqual(vscode.shown.at(-1), 'git-tree-compare-ra');
 });

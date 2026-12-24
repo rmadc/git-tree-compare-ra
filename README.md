@@ -27,7 +27,7 @@ First time: download the `.vsix` from the latest release and run
 After that, **Check for Updates** (view title bar, the extension's gear menu or
 the Command Palette) downloads the latest release, verifies its checksum,
 installs it and offers to reload. Each step is
-logged in the **Git Tree Compare** output channel. It also says when the
+logged in the **git-tree-compare-ra** output channel, which opens on the press. It also says when the
 daily check is switched off, the last run failed or upstream is ahead. GitHub
 disables scheduled runs in a public repo after 60 days without activity. To go back, install an older release's `.vsix`.
 
