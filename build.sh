@@ -32,6 +32,8 @@ RELEASE="$release" TAG="$tag" COMMIT="$commit" ROOT="$root" node -e '
   // The button is declared here, so no patch has to touch package.json.
   const command = "gitTreeCompare.checkForUpdates";
   pkg.contributes.commands.push({ command, title: "Check for Updates", category: "Git Tree Compare", icon: "$(cloud-download)" });
+  // Also in the gear menu on the extension page.
+  (pkg.contributes.menus["extension/context"] ??= []).push({ command, when: "extension == rmadc.git-tree-compare", group: "2_configure" });
   pkg.contributes.menus["view/title"].push({ command, when: "view == gitTreeCompare", group: "navigation@99" });
   fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
   const dir = path.join(process.env.ROOT, "patches");
