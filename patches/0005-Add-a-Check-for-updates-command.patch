@@ -5,12 +5,12 @@ Subject: [PATCH] Add a Check for updates command
 
 ---
  src/extension.ts          |   2 +
- src/ra/checkForUpdates.ts | 103 ++++++++++++++++++++++++++++++++++++++
- 2 files changed, 105 insertions(+)
+ src/ra/checkForUpdates.ts | 107 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 109 insertions(+)
  create mode 100644 src/ra/checkForUpdates.ts
 
 diff --git a/src/extension.ts b/src/extension.ts
-index 6f70f92..e3b13d7 100644
+index 6f70f92..d043adb 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -4,6 +4,7 @@ import { NAMESPACE } from './constants'
@@ -25,21 +25,21 @@ index 6f70f92..e3b13d7 100644
  
      const outputChannel = window.createOutputChannel('Git Tree Compare');
      disposables.push(outputChannel);
-+    registerUpdateCommand(context, outputChannel);
++    registerUpdateCommand(context);
  
      const gitExt = extensions.getExtension<GitExtension>('vscode.git')!.exports;
      const gitApi = gitExt.getAPI(1);
 diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
 new file mode 100644
-index 0000000..45563d8
+index 0000000..f7b039b
 --- /dev/null
 +++ b/src/ra/checkForUpdates.ts
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,107 @@
 +import * as crypto from 'crypto';
 +import * as fs from 'fs';
 +import * as os from 'os';
 +import * as path from 'path';
-+import { commands, ExtensionContext, OutputChannel, ProgressLocation, Uri, window } from 'vscode';
++import { commands, ExtensionContext, ProgressLocation, Uri, window } from 'vscode';
 +import { NAMESPACE } from '../constants';
 +
 +// The extension host's Node has fetch; upstream's Node typings predate it.
@@ -125,9 +125,13 @@ index 0000000..45563d8
 +        .then(choice => choice === 'Reload Window' ? commands.executeCommand('workbench.action.reloadWindow') : undefined);
 +}
 +
-+export function registerUpdateCommand(context: ExtensionContext, output: OutputChannel) {
++export function registerUpdateCommand(context: ExtensionContext) {
++    // Its own channel: upstream's is full of git chatter.
++    const output = window.createOutputChannel('git-tree-compare-ra');
++    context.subscriptions.push(output);
 +    const log = (text: string) => output.appendLine(`${new Date().toLocaleTimeString()} update check: ${text}`);
 +    const run = async () => {
++        output.show(true); // without taking the keyboard focus
 +        try {
 +            await window.withProgress({ location: ProgressLocation.Notification, title: 'Checking for updates…' },
 +                async () => { await update(context, log); });
