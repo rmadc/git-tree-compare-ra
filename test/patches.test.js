@@ -93,13 +93,15 @@ test('updating installs a newer release only when its checksum matches', async (
   const { registerUpdateCommand } = require(path.resolve(process.env.UPSTREAM, 'out/ra/checkForUpdates'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ra-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(dir, 'build-info.json'), JSON.stringify({ release: 'old' }));
+  fs.writeFileSync(path.join(dir, 'build-info.json'), JSON.stringify({ release: '1.9.0-abc' }));
   const vsix = Buffer.from('package');
-  let tag = 'old';
+  let tag = '1.9.0-abc';
+  let state = 'active';
+  let tags = [];
   let sum = crypto.createHash('sha256').update(vsix).digest('hex');
   t.mock.method(global, 'fetch', async (url) => ({
     ok: true,
-    json: async () => (url.includes('/actions/') ? { workflow_runs: [] } : {
+    json: async () => (url.includes('/tags') ? tags : url.includes('/runs') ? { workflow_runs: [] } : url.includes('/workflows/') ? { state } : {
       tag_name: tag,
       assets: [{ name: 'SHA256SUMS', browser_download_url: 'sums' }, { name: 'x.vsix', browser_download_url: 'vsix' }],
     }),
@@ -114,7 +116,14 @@ test('updating installs a newer release only when its checksum matches', async (
   };
 
   assert.deepStrictEqual(await run(), [], 'same release');
-  tag = 'new';
+  assert.strictEqual(vscode.messages.at(-1), 'Git Tree Compare is up to date (1.9.0-abc).');
+  state = 'disabled_inactivity';
+  tags = [{ name: '1.9.0' }, { name: '1.10.0' }, { name: '1.10.1' }, { name: 'nightly' }];
+  await run();
+  assert.match(vscode.messages.at(-1), /switched off.*Upstream 1\.10\.1 is not released/);
+  state = 'active';
+  tags = [];
+  tag = '1.9.0-def';
   assert.deepStrictEqual(await run(), ['workbench.extensions.installExtension']);
   sum = '0'.repeat(64);
   assert.deepStrictEqual(await run(), [], 'bad checksum');

@@ -4,9 +4,9 @@ Date: Thu, 24 Dec 2026 13:04:49 +0100
 Subject: [PATCH] Add a Check for updates command
 
 ---
- src/extension.ts          |  2 ++
- src/ra/checkForUpdates.ts | 67 +++++++++++++++++++++++++++++++++++++++
- 2 files changed, 69 insertions(+)
+ src/extension.ts          |  2 +
+ src/ra/checkForUpdates.ts | 94 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 96 insertions(+)
  create mode 100644 src/ra/checkForUpdates.ts
 
 diff --git a/src/extension.ts b/src/extension.ts
@@ -31,10 +31,10 @@ index 6f70f92..d043adb 100644
      const gitApi = gitExt.getAPI(1);
 diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
 new file mode 100644
-index 0000000..aab5405
+index 0000000..017b5f6
 --- /dev/null
 +++ b/src/ra/checkForUpdates.ts
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,94 @@
 +import * as crypto from 'crypto';
 +import * as fs from 'fs';
 +import * as os from 'os';
@@ -56,20 +56,47 @@ index 0000000..aab5405
 +    return response;
 +}
 +
-+// A failed pipeline means newer work exists but was not released.
-+async function pipelineWarning(): Promise<string> {
-+    try {
-+        const { workflow_runs } = await (await get(`${API}/actions/workflows/build.yml/runs?status=completed&per_page=1`)).json();
-+        return workflow_runs[0]?.conclusion === 'failure' ? ` The last pipeline run failed: ${workflow_runs[0].html_url}` : '';
-+    } catch {
-+        return '';
++const UPSTREAM = 'https://api.github.com/repos/letmaik/vscode-git-tree-compare';
++
++const newer = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }) > 0;
++
++// Reasons the latest release may be behind. A question GitHub does not answer
++// adds nothing, so these never block an update.
++async function warnings(released: string): Promise<string> {
++    const workflow = `${API}/actions/workflows/build.yml`;
++    const ask = async (url: string) => {
++        try {
++            return await (await get(url)).json();
++        } catch {
++            return undefined;
++        }
++    };
++    const [state, runs, tags] = await Promise.all([
++        ask(workflow), ask(`${workflow}/runs?status=completed&per_page=1`), ask(`${UPSTREAM}/tags?per_page=100`)]);
++
++    const found: string[] = [];
++    if (state && state.state !== 'active') {
++        found.push(`The daily check is switched off; turn it on at https://github.com/${REPO}/actions/workflows/build.yml`);
 +    }
++    const run = runs?.workflow_runs[0];
++    if (run?.conclusion === 'failure') {
++        found.push(`The last pipeline run failed: ${run.html_url}`);
++    }
++    // A release is named <upstream tag>-<commit>.
++    const built = released.split('-')[0];
++    const waiting = (tags ?? []).map((t: any) => t.name)
++        .filter((name: string) => /^\d+\.\d+\.\d+$/.test(name) && newer(name, built))
++        .sort((a: string, b: string) => (newer(a, b) ? -1 : 1))[0];
++    if (waiting) {
++        found.push(`Upstream ${waiting} is not released here yet.`);
++    }
++    return found.map(text => ' ' + text).join('');
 +}
 +
 +async function update(context: ExtensionContext) {
 +    const installed = JSON.parse(fs.readFileSync(context.asAbsolutePath('build-info.json'), 'utf8')).release;
 +    const latest = await (await get(`${API}/releases/latest`)).json();
-+    const warning = await pipelineWarning();
++    const warning = await warnings(latest.tag_name);
 +    if (latest.tag_name === installed) {
 +        window.showInformationMessage(`Git Tree Compare is up to date (${installed}).${warning}`);
 +        return;
