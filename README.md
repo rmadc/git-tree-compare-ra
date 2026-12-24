@@ -8,6 +8,7 @@ A patch stack on [letmaik/vscode-git-tree-compare](https://github.com/letmaik/vs
 | 0001 | Repository names are highlighted, which VS Code draws as bold |
 | 0002 | Repositories are sorted by folder name |
 | 0003 | No base ref row (so no context menu on it), and a single repository is still named |
+| 0004 | All repositories start loading at once |
 
 ## How updates happen
 

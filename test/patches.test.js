@@ -64,3 +64,12 @@ test('files sit directly under the repository, with no base ref row', async () =
   const children = await p.getChildren(row);
   assert.deepStrictEqual(children.map((child) => child.label), ['main.tf']);
 });
+
+test('every repository starts loading when the list is built', async () => {
+  const p = provider(['/x/lab-a', '/x/lab']);
+  const asked = [];
+  // Never resolves: listing must not wait for any load.
+  p.loadComparison = (root) => { asked.push(root); return new Promise(() => {}); };
+  await p.getChildren();
+  assert.deepStrictEqual(asked, ['/x/lab', '/x/lab-a'].map((root) => path.normalize(root)));
+});

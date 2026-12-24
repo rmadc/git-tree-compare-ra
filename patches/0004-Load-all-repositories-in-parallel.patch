@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: rmadc <rmadc@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 12:49:39 +0100
+Subject: [PATCH] Load all repositories in parallel
+
+---
+ src/treeProvider.ts | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/treeProvider.ts b/src/treeProvider.ts
+index 8768995..e62f733 100644
+--- a/src/treeProvider.ts
++++ b/src/treeProvider.ts
+@@ -1822,6 +1822,9 @@ export class GitTreeCompareProvider implements TreeDataProvider<Element>, Dispos
+             this.updateViewState();
+             if (this.showRepositoryNodes()) {
+                 const roots = sortByName(this.getRepositoryRoots(true));
++                // Start every comparison now: VS Code asks for the rows one by one.
++                // The row that asks later shares the load already running.
++                roots.forEach(root => void this.loadComparison(this.displayedRoot(root)));
+                 // Repositories are labelled by folder name, which is not unique
+                 // across checkouts, so disambiguate collisions with the parent.
+                 const nameCounts = new Map<string, number>();
+-- 
+2.56.0.windows.4
+
