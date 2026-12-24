@@ -4,13 +4,13 @@ Date: Thu, 24 Dec 2026 13:04:49 +0100
 Subject: [PATCH] Add a Check for updates command
 
 ---
- src/extension.ts          |  2 +
- src/ra/checkForUpdates.ts | 94 +++++++++++++++++++++++++++++++++++++++
- 2 files changed, 96 insertions(+)
+ src/extension.ts          |   2 +
+ src/ra/checkForUpdates.ts | 103 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 105 insertions(+)
  create mode 100644 src/ra/checkForUpdates.ts
 
 diff --git a/src/extension.ts b/src/extension.ts
-index 6f70f92..d043adb 100644
+index 6f70f92..e3b13d7 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -4,6 +4,7 @@ import { NAMESPACE } from './constants'
@@ -25,31 +25,31 @@ index 6f70f92..d043adb 100644
  
      const outputChannel = window.createOutputChannel('Git Tree Compare');
      disposables.push(outputChannel);
-+    registerUpdateCommand(context);
++    registerUpdateCommand(context, outputChannel);
  
      const gitExt = extensions.getExtension<GitExtension>('vscode.git')!.exports;
      const gitApi = gitExt.getAPI(1);
 diff --git a/src/ra/checkForUpdates.ts b/src/ra/checkForUpdates.ts
 new file mode 100644
-index 0000000..017b5f6
+index 0000000..45563d8
 --- /dev/null
 +++ b/src/ra/checkForUpdates.ts
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,103 @@
 +import * as crypto from 'crypto';
 +import * as fs from 'fs';
 +import * as os from 'os';
 +import * as path from 'path';
-+import { commands, ExtensionContext, Uri, window } from 'vscode';
++import { commands, ExtensionContext, OutputChannel, ProgressLocation, Uri, window } from 'vscode';
 +import { NAMESPACE } from '../constants';
 +
 +// The extension host's Node has fetch; upstream's Node typings predate it.
 +declare const fetch: any;
 +
-+const REPO = 'rmadc/vscode-git-tree-compare-patches';
++const REPO = 'rmadc/git-tree-compare-ra';
 +const API = `https://api.github.com/repos/${REPO}`;
 +
 +async function get(url: string) {
-+    const response = await fetch(url, { headers: { 'User-Agent': 'git-tree-compare-patched' } });
++    const response = await fetch(url, { headers: { 'User-Agent': 'git-tree-compare-ra' } });
 +    if (!response.ok) {
 +        throw new Error(`GitHub answered ${response.status} for ${url}`);
 +    }
@@ -93,12 +93,13 @@ index 0000000..017b5f6
 +    return found.map(text => ' ' + text).join('');
 +}
 +
-+async function update(context: ExtensionContext) {
++async function update(context: ExtensionContext, log: (text: string) => void) {
 +    const installed = JSON.parse(fs.readFileSync(context.asAbsolutePath('build-info.json'), 'utf8')).release;
 +    const latest = await (await get(`${API}/releases/latest`)).json();
 +    const warning = await warnings(latest.tag_name);
++    log(`installed ${installed}, latest ${latest.tag_name}.${warning}`);
 +    if (latest.tag_name === installed) {
-+        window.showInformationMessage(`Git Tree Compare is up to date (${installed}).${warning}`);
++        window.showInformationMessage(`git-tree-compare-ra is up to date (${installed}).${warning}`);
 +        return;
 +    }
 +
@@ -109,6 +110,7 @@ index 0000000..017b5f6
 +        }
 +        return found.browser_download_url;
 +    };
++    log(`downloading ${latest.tag_name}`);
 +    const sums: string = await (await get(asset(name => name === 'SHA256SUMS'))).text();
 +    const vsix = Buffer.from(await (await get(asset(name => name.endsWith('.vsix')))).arrayBuffer());
 +    if (crypto.createHash('sha256').update(vsix).digest('hex') !== sums.trim().split(/\s+/)[0]) {
@@ -117,17 +119,24 @@ index 0000000..017b5f6
 +    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'git-tree-compare-')), 'update.vsix');
 +    fs.writeFileSync(file, vsix);
 +    await commands.executeCommand('workbench.extensions.installExtension', Uri.file(file));
++    log(`checksum verified, installed ${latest.tag_name}; reload the window to use it`);
 +
-+    const choice = await window.showInformationMessage(
-+        `Git Tree Compare updated to ${latest.tag_name}.${warning}`, 'Reload Window');
-+    if (choice === 'Reload Window') {
-+        await commands.executeCommand('workbench.action.reloadWindow');
-+    }
++    window.showInformationMessage(`git-tree-compare-ra updated to ${latest.tag_name}.${warning}`, 'Reload Window')
++        .then(choice => choice === 'Reload Window' ? commands.executeCommand('workbench.action.reloadWindow') : undefined);
 +}
 +
-+export function registerUpdateCommand(context: ExtensionContext) {
-+    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', () =>
-+        update(context).catch((e: Error) => { window.showErrorMessage(`Update failed: ${e.message}`); })));
++export function registerUpdateCommand(context: ExtensionContext, output: OutputChannel) {
++    const log = (text: string) => output.appendLine(`${new Date().toLocaleTimeString()} update check: ${text}`);
++    const run = async () => {
++        try {
++            await window.withProgress({ location: ProgressLocation.Notification, title: 'Checking for updates…' },
++                async () => { await update(context, log); });
++        } catch (e: any) {
++            log(`failed: ${e.message}`);
++            window.showErrorMessage(`Update failed: ${e.message}`);
++        }
++    };
++    context.subscriptions.push(commands.registerCommand(NAMESPACE + '.checkForUpdates', run));
 +}
 -- 
 2.56.0.windows.4

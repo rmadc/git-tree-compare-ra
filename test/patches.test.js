@@ -23,6 +23,7 @@ const vscode = {
     executeCommand: async (id, arg) => { vscode.executed.push([id, arg]); },
   },
   window: {
+    withProgress: async (options, task) => task(),
     showInformationMessage: async (text) => { vscode.messages.push(text); },
     showErrorMessage: async (text) => { vscode.messages.push(text); },
   },
@@ -108,7 +109,8 @@ test('updating installs a newer release only when its checksum matches', async (
     text: async () => `${sum}  ./x.vsix\n`,
     arrayBuffer: async () => vsix,
   }));
-  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join(dir, file) });
+  const lines = [];
+  registerUpdateCommand({ subscriptions: [], asAbsolutePath: (file) => path.join(dir, file) }, { appendLine: (line) => lines.push(line) });
   const run = async () => {
     vscode.executed.length = 0;
     await vscode.registered['gitTreeCompare.checkForUpdates']();
@@ -116,7 +118,7 @@ test('updating installs a newer release only when its checksum matches', async (
   };
 
   assert.deepStrictEqual(await run(), [], 'same release');
-  assert.strictEqual(vscode.messages.at(-1), 'Git Tree Compare is up to date (1.9.0-abc).');
+  assert.strictEqual(vscode.messages.at(-1), 'git-tree-compare-ra is up to date (1.9.0-abc).');
   state = 'disabled_inactivity';
   tags = [{ name: '1.9.0' }, { name: '1.10.0' }, { name: '1.10.1' }, { name: 'nightly' }];
   await run();
@@ -128,4 +130,5 @@ test('updating installs a newer release only when its checksum matches', async (
   sum = '0'.repeat(64);
   assert.deepStrictEqual(await run(), [], 'bad checksum');
   assert.match(vscode.messages.at(-1), /Checksum mismatch/);
+  assert.match(lines.at(-1), /failed: Checksum mismatch/);
 });

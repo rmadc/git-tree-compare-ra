@@ -1,4 +1,4 @@
-# Git Tree Compare, patched
+# git-tree-compare-ra
 
 A patch stack on [letmaik/vscode-git-tree-compare](https://github.com/letmaik/vscode-git-tree-compare)
 (MIT). This repo holds only the changes; upstream's code is fetched at build time.
@@ -26,7 +26,8 @@ First time: download the `.vsix` from the latest release and run
 
 After that, **Check for Updates** (view title bar, the extension's gear menu or
 the Command Palette) downloads the latest release, verifies its checksum,
-installs it and offers to reload. It also says when the
+installs it and offers to reload. Each step is
+logged in the **Git Tree Compare** output channel. It also says when the
 daily check is switched off, the last run failed or upstream is ahead. GitHub
 disables scheduled runs in a public repo after 60 days without activity. To go back, install an older release's `.vsix`.
 
@@ -34,10 +35,10 @@ disables scheduled runs in a public repo after 60 days without activity. To go b
 
 ```sh
 git clone https://github.com/letmaik/vscode-git-tree-compare && cd vscode-git-tree-compare
-git switch -c work "$(cat ../vscode-git-tree-compare-patches/upstream.txt)"
-git am --3way ../vscode-git-tree-compare-patches/patches/*.patch
+git switch -c work "$(cat ../git-tree-compare-ra/upstream.txt)"
+git am --3way ../git-tree-compare-ra/patches/*.patch
 # edit, commit, then:
-git format-patch --zero-commit -N <tag> -o ../vscode-git-tree-compare-patches/patches
+git format-patch --zero-commit -N <tag> -o ../git-tree-compare-ra/patches
 ```
 
 `./build.sh` builds locally (needs Node).
